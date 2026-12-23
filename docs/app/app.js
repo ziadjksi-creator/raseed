@@ -1,5 +1,5 @@
 'use strict';
-const V={name:'1.1.0',build:3};
+const V={name:'1.1.1',build:4};
 const $=s=>document.querySelector(s),E=R.esc,F=R.fmt,main=$('#main');
 const st={code:R.ls.get('code'),key:null,salt:null,man:null,meta:null,d:null,branch:R.ls.get('branch')||'',view:'home',stack:[],codes:JSON.parse(R.ls.get('list')||'[]'),miss:[],sort:'file',lo:+(R.ls.get('lo')||15),hi:+(R.ls.get('hi')||90),q:'',busy:false,checked:0,err:''};
 const toast=(t,ms=2600)=>{ const e=$('#toast'); e.textContent=t; e.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>e.hidden=true,ms); };
@@ -48,13 +48,16 @@ let io; function cards(el,rs){ let n=0; const more=()=>{ const t=document.create
 const openItem=c=>{ st.item=R.key(c); st.itemRaw=c; const same=st.view==='item'; go('item'); if(same) render(); };
 const resolve=cs=>{ const hit=[],miss=[],seen=new Set(); for(const c of cs){ const k=R.key(c); if(seen.has(k)) continue; seen.add(k); const r=st.d.ix.get(k); r==null?miss.push(c):hit.push(r); } return {hit,miss}; };
 const setList=c=>{ st.codes=c; R.ls.set('list',JSON.stringify(c)); }; const addList=c=>{ const s=new Set(st.codes.map(R.key)); setList([...st.codes,...c.filter(x=>!s.has(R.key(x))&&s.add(R.key(x)))]); };
-function find(t){ if(!st.d) return; t=R.digits(t).trim(); if(!t) return toast('اكتب باركود أو اسم الأول.'); const tk=t.split(/[\s,;،|]+/).filter(Boolean),all=tk.every(x=>/^[A-Za-z0-9.\-]*\d[A-Za-z0-9.\-]*$/.test(x)&&x.length>=4); if(all&&tk.length>1){ st.q=''; setList(tk.map(R.code)); st.sort='file'; go('list'); return; } if(tk.length===1&&st.d.ix.has(R.key(t))){ st.q=''; return openItem(R.code(t)); } st.q=t; if(st.view!=='search') go('search'); else names(t); }
+function find(t){ if(!st.d) return; t=R.digits(t).trim(); if(!t) return toast('اكتب باركود أو اسم الأول.'); const tk=t.split(/[\s,;،|]+/).filter(Boolean),all=tk.every(x=>/^[A-Za-z0-9.\-]*\d[A-Za-z0-9.\-]*$/.test(x)&&x.length>=4)||tk.filter(x=>st.d.ix.has(R.key(x))).length>tk.length/2; if(all&&tk.length>1){ st.q=''; setList(tk.map(R.code)); st.sort='file'; go('list'); return; } if(tk.length===1&&st.d.ix.has(R.key(t))){ st.q=''; return openItem(R.code(t)); } st.q=t; if(st.view!=='search') go('search'); else names(t); }
 function names(t){ const d=st.d,el=$('#sr'),b=bi(),out=[]; if(!st.nn) st.nn=d.names.map(R.norm); const w=R.norm(t).split(' '),one=/^\d{3,}$/.test(t); for(let r=0;r<d.codes.length&&out.length<300;r++) if((one&&d.codes[r].includes(t))||w.every(x=>st.nn[r].includes(x))) out.push({r,...at(r,b)}); if(!out.length){ el.innerHTML=`<div class="card empty">${ic('triangle-alert')}<h2>مفيش نتيجة</h2><p class="mut">مفيش صنف بالباركود أو الاسم ده: ${E(t)}</p></div>`; return; } el.innerHTML=`<b>${out.length>=300?"أول 300 نتيجة":"النتائج: "+F(out.length)}</b><div style="display:grid;gap:12px"></div>`; cards(el.lastElementChild,out); }
 function setBranch(b){ st.branch=b; R.ls.set('branch',b||null); }
 $('#branch').onclick=()=>{ const d=$('#dlg'),s=bi(); d.innerHTML=`<div class="dl"><h2 style="font-size:18px">اختار الفرع</h2>${['كل الفروع',...st.d.branches].map((n,i)=>`<button class="opt ${i-1===s?'on':''}" data-x="${i-1}"><span>${E(n)}</span>${i-1===s?ic('check'):''}</button>`).join('')}</div>`; d.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>{ setBranch(+x.dataset.x<0?'':st.d.branches[x.dataset.x]); d.close(); render(); }); d.showModal(); };
 $('#dlg').onclick=e=>{ if(e.target===$('#dlg')) $('#dlg').close(); };
 function link(msg){ st.stack=[]; st.code=null; st.key=null; render(); if(msg) toast(msg,6000); }
-async function setCode(t){ const c=R.cleanCode(t); if(!c) return toast('الكود ناقص أو غلط. لازم 20 حرف ورقم.'); st.code=c; st.key=null; st.salt=null; st.man=null; st.meta=null; st.d=null; st.err=''; st.checked=0; st.view='home'; st.stack=[]; R.ls.set('code',c); await R.del('man').catch(()=>{}); render(); await sync(); }
+/* الآيفون: أيقونة الشاشة الرئيسية ليها ذاكرة منفصلة عن سفاري، فبنسيب الكود في الرابط عشان الأيقونة تفتح مربوطة */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); if(IOS){ const l=document.querySelector('link[rel=manifest]'); l&&l.remove(); }
+const cleanUrl=()=>history.replaceState(null,'',location.pathname+(IOS&&st.code?'#k='+st.code:''));
+async function setCode(t){ const c=R.cleanCode(t); if(!c) return toast('الكود ناقص أو غلط. لازم 20 حرف ورقم.'); st.code=c; st.key=null; st.salt=null; st.man=null; st.meta=null; st.d=null; st.err=''; st.checked=0; st.view='home'; st.stack=[]; R.ls.set('code',c); cleanUrl(); await R.del('man').catch(()=>{}); render(); await sync(); }
 
 /* ---------- ملفات ---------- */
 const saved=(w,n)=>toast(w==='phone'?`اتحفظ في التنزيلات: ${n}`:`نزل: ${n}`,3500);
@@ -81,4 +84,4 @@ let newer=false; async function update(){ try{ const r=await fetch('../version.j
 function reload(){ R.ls.set('tried',newer+':'+new Date().toDateString()+new Date().getHours()); location.reload(); }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ stopScan(); if(newer) reload(); } else { if(Date.now()-st.checked>20000) sync(); update(); } });
 addEventListener('online',()=>sync()); setInterval(()=>{ if(!document.hidden&&!sc) sync(); },300000); setInterval(()=>!document.hidden&&update(),600000);
-(async()=>{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{}); const h=/[#&]k=/.test(location.hash)&&R.cleanCode(location.hash); if(h){ history.replaceState(null,'',location.pathname); if(h!==st.code) return setCode(h); } addEventListener('hashchange',()=>{ const c=/[#&]k=/.test(location.hash)&&R.cleanCode(location.hash); if(c){ history.replaceState(null,'',location.pathname); setCode(c); } }); render(); if(st.code){ await fromCache(); render(true); await sync(); } update(); })();
+(async()=>{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{}); const h=/[#&]k=/.test(location.hash)&&R.cleanCode(location.hash); addEventListener('hashchange',()=>{ const c=/[#&]k=/.test(location.hash)&&R.cleanCode(location.hash); if(c&&c!==st.code) setCode(c); else cleanUrl(); }); if(h&&h!==st.code) return setCode(h); cleanUrl(); render(); if(st.code){ await fromCache(); render(true); await sync(); } update(); })();
