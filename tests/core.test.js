@@ -1,5 +1,5 @@
 const fs=require('fs'),os=require('os'),assert=require('assert');require('../docs/lib/core.js');globalThis.XLSX=require(process.env.XLSX_LIB||'xlsx-js-style');require('../docs/lib/sheets.js');
-fs.writeFileSync('/tmp/t.xlsx',S.dataTemplate('stock',['الربيع','تبوك']));
+fs.writeFileSync('/tmp/t.xlsx',S.dataTemplate(['stock','sales'],['الربيع','تبوك']));
 const X=XLSX,mk=a=>new Uint8Array(X.write({SheetNames:['a'],Sheets:{a:X.utils.aoa_to_sheet(a)}},{type:'array',bookType:'xlsx'}));
 let p=S.parse(mk([['تقرير'],['Code','الباركود','اسم الصنف','المورد','فرع الربيع','فرع تبوك','الإجمالي'],[1,6281234567890,'شامبو','x',5,null,5],[2,'0012345','صابون','y','1,200','٧',9],[1,'6281234567890','','x',2,3,5],[3,'6.28E+12','تالف','x',1,1,2],['','الإجمالي','','',7,7,14]]),'a.xlsx','stock');
 console.log(p.table,p.rep); assert.deepEqual([...p.table.m],[7,3,1200,7]); assert.equal(p.rep.broken,1);assert.equal(p.rep.dup,1);

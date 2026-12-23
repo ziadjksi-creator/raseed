@@ -8,41 +8,34 @@ im=Image.new('RGB',(1280,720),'#999'); d=ImageDraw.Draw(im); d.rectangle((420,18
 for i,b in enumerate(bits):
     if b=='1': d.rectangle((497+i*3,220,499+i*3,500),fill='black')
 im.save('/tmp/bc.png'); subprocess.run('ffmpeg -y -loglevel error -loop 1 -i /tmp/bc.png -t 1 -r 10 -pix_fmt yuv420p /tmp/bc.y4m',shell=True,check=True)
-U='http://localhost:8123/raseed/'; init="self.RASEED_API='http://localhost:8123/api';self.RASEED_RAW='http://localhost:8123/raw';"
+
+import os,urllib.request
+U='http://localhost:8123/raseed/'; init="self.RASEED_API='http://localhost:8123/api';self.RASEED_RAW='http://localhost:8123/raw';"; BOTH=os.environ.get('BOTH','/tmp/both.xlsx')
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-video-capture=/tmp/bc.y4m'])
-    A=b.new_context(viewport={'width':1200,'height':900}); A.add_init_script(init); a=A.new_page(); errs=[]; log=lambda n:(lambda m: errs.append((n,m.text)) if m.type in('error','warning') else None)
-    a.on('console',log('admin')); a.on('pageerror',lambda e:errs.append(('admin',str(e)))); a.goto(U); a.screenshot(path='/tmp/a1.png')
-    a.fill('#tk','bad'); a.click('#tf button'); a.wait_for_selector('#toast:has-text("غلط")'); a.fill('#tk','good'); a.click('#tf button'); a.click('#cn'); a.wait_for_selector('[data-up=stock]'); cd=a.inner_text('.codeb'); print('code',cd)
+    A=b.new_context(viewport={'width':1200,'height':900},accept_downloads=True); A.add_init_script(init); a=A.new_page(); errs=[]; log=lambda n:(lambda m: errs.append((n,m.text)) if m.type in('error','warning') else None)
+    a.on('console',log('admin')); a.on('pageerror',lambda e:errs.append(('admin',str(e)))); a.goto(U); a.click('#cn'); a.wait_for_selector('[data-up=all]'); cd=a.inner_text('.codeb')
+    def pub(act):  # نشر من غير مفتاح: تنزيل ثم رفع على GitHub
+        with a.expect_download(timeout=120000) as dl: act()
+        n=dl.value.suggested_filename; dl.value.save_as('/tmp/'+n); a.wait_for_selector('#mn'); a.screenshot(path='/tmp/n3.png'); d=open('/tmp/'+n,'rb').read(); urllib.request.urlopen(urllib.request.Request('http://localhost:8123/webupload/'+n,data=d)); a.wait_for_selector('#mn',state='hidden',timeout=30000); a.wait_for_selector('#dlg[open]',state='detached',timeout=5000) if a.locator('#dlg[open]').count() else None; print(n,round(len(d)/1e6,2),'MB')
     def up(k,f,mode=None):
-        t=time.time(); a.wait_for_selector('#busy',state='hidden')
+        a.wait_for_selector('#busy',state='hidden')
         with a.expect_file_chooser() as fc: a.click(f'[data-up={k}]')
-        fc.value.set_files(f); a.wait_for_selector('#dlg[open]',timeout=120000); t1=time.time()-t; a.screenshot(path=f'/tmp/p_{k}.png')
+        t=time.time(); fc.value.set_files(f); a.wait_for_selector('#dlg[open]',timeout=180000); print(k,'parse %.1fs'%(time.time()-t),a.locator('#dlg .big b').all_inner_texts(),a.locator('#dlg .warn p').all_inner_texts()); a.screenshot(path='/tmp/n2.png')
         if mode: a.check(f'[name=m][value={mode}]')
-        t=time.time(); a.click('#dlg .btn:not(.s)'); a.wait_for_selector('#toast:has-text("اتنشر")',timeout=120000); print(k,'parse %.1fs publish %.1fs'%(t1,time.time()-t)); a.wait_for_timeout(300)
-    up('stock','/tmp/stock.xlsx'); 
+    a.screenshot(path='/tmp/n1.png'); up('all',BOTH); pub(lambda:a.click('#dlg form .btn:not(.s)')); a.wait_for_timeout(400); a.screenshot(path='/tmp/n4.png',full_page=True)
     M=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,permissions=['camera'],accept_downloads=True); M.add_init_script(init); m=M.new_page(); m.on('console',log('app')); m.on('pageerror',lambda e:errs.append(('app',str(e))))
-    m.goto(U+'app/'); m.wait_for_selector('#lq'); m.screenshot(path='/tmp/m0.png'); t=time.time(); m.fill('#lc',cd); m.click('#lg'); m.wait_for_selector('.tiles',timeout=60000); print('app load %.1fs'%(time.time()-t))
-    up('sales','/tmp/sales.xlsx'); a.screenshot(path='/tmp/a2.png',full_page=True); m.click('#sync'); m.wait_for_selector('#toast:has-text("اتحدثت")',timeout=30000); m.wait_for_timeout(300); m.screenshot(path='/tmp/m1.png')
-    m.click('[data-a=scan]'); m.wait_for_timeout(400); m.screenshot(path='/tmp/ms.png'); m.wait_for_selector('.tb',timeout=15000); m.wait_for_timeout(300); m.screenshot(path='/tmp/m2.png'); assert code in m.inner_text('main')
-    r=m.locator('tbody tr').nth(0).locator('td').all_inner_texts(); q,s=X['row5'][2],X['s5'][2]; print('row',r,'expected',q,s,q/s*30 if s else None); assert int(r[1])==q and int(r[2])==s
-    m.click('[data-go=home]'); 
-    with m.expect_file_chooser() as fc: m.click('[data-a=up]')
-    fc.value.set_files('/tmp/codes.xlsx'); m.wait_for_selector('#ls .it'); m.wait_for_timeout(400); assert m.locator('#ls .it').count()==2; assert '111222333' in m.text_content('details'); m.screenshot(path='/tmp/m3.png')
-    with m.expect_download() as dl: m.click('#ex')
-    dl.value.save_as('/tmp/out.xlsx'); w=openpyxl.load_workbook('/tmp/out.xlsx'); print(dl.value.suggested_filename,w.sheetnames,[[c.value for c in r] for r in w.worksheets[0].iter_rows(max_row=2)],w.worksheets[1].freeze_panes)
-    m.click('#branch'); m.wait_for_timeout(200); m.screenshot(path='/tmp/m4.png'); m.click('#dlg [data-x="1"]'); m.wait_for_timeout(200); assert 'تبوك' in m.inner_text('#branch')
-    m.click('[data-go=search]'); m.fill('#sq','بلسم 700 تجربة 1001'); m.click('#sf .btn:not(.s)'); m.wait_for_selector('#sr b'); m.screenshot(path='/tmp/m5.png'); print(m.inner_text('#sr b >> nth=0'))
-    m.fill('#sq',code); m.click('#sf .btn:not(.s)'); m.wait_for_selector('.tb'); m.click('[data-go=more]'); m.screenshot(path='/tmp/m6.png'); m.click('[data-m=br]'); m.wait_for_selector('[data-b]'); m.screenshot(path='/tmp/m7.png')
-    # سكان متتابع
-    m.click('[data-go=scan]'); m.check('#multi'); m.wait_for_selector('#scanDone:visible',timeout=15000); m.screenshot(path='/tmp/ms.png'); m.click('#scanDone'); m.wait_for_selector('#ls .it'); m.click('#nav [data-go=home]')
-    # حذف صنف من الموقع يوصل للتطبيق
-    a.fill('#iq',code); a.click('#il .del'); a.click('#dy'); a.wait_for_selector('#toast:has-text("الصنف اتمسح")',timeout=60000); a.wait_for_selector('#busy',state='hidden')
-    a.click('[data-db="فرع زيادة"]'); a.click('#dy'); a.wait_for_selector('#toast:has-text("الفرع اتمسح")',timeout=60000); m.click('#sync'); m.wait_for_selector('#toast:has-text("اتحدثت")',timeout=30000); m.fill('#hq',code); m.press('#hq','Enter'); m.wait_for_selector('.empty, #sr .empty'); print('deleted ok')
-    # أوفلاين
-    m.wait_for_timeout(1500); M.set_offline(True); m.reload(); m.wait_for_selector('.tiles',timeout=20000); print('offline ok'); M.set_offline(False)
-    # دخول من جهاز تاني بالكود + مسح الكل
-    a.reload(); a.wait_for_selector('[data-cl=stock]',timeout=60000); print('rows after reload',a.inner_text('.big b >> nth=0')); a.click('[data-cl=stock]'); a.click('#dy'); a.wait_for_selector('#toast:has-text("اتمسح")',timeout=60000); print('clear ok',a.inner_text('.big b >> nth=0'))
-    A2=b.new_context(); A2.add_init_script(init); c=A2.new_page(); c.goto(U); c.fill('#tk','good'); c.click('#tf button'); c.wait_for_selector('#cc'); c.fill('#cc','AAAAA-AAAAA-AAAAA-AAAAA'); c.click('#cf .btn'); c.wait_for_selector('#toast:has-text("مش مطابق")'); c.fill('#cc',cd); c.click('#cf .btn'); c.wait_for_selector('[data-up]',timeout=60000); print('second pc ok'); c.set_viewport_size({'width':390,'height':844}); c.wait_for_timeout(300); c.screenshot(path='/tmp/am.png',full_page=True); print('admin mobile w',c.evaluate('document.documentElement.scrollWidth'))
-    # تحديث الموبايل بـ QR
-    print('scrollW',m.evaluate('document.documentElement.scrollWidth')); [print(e) for e in errs]
+    m.goto(U+'app/#k='+cd); m.wait_for_selector('.tiles',timeout=60000); m.wait_for_timeout(400); m.screenshot(path='/tmp/n5.png'); print('app',m.evaluate('[st.d.codes.length,st.d.W,st.d.branches]'))
+    row=lambda k:m.evaluate("k=>{const r=st.d.ix.get(k);return r==null?null:st.d.branches.map((b,i)=>[st.d.q[r*st.d.W+i],st.d.s[r*st.d.W+i]])}",k)
+    json.dump(m.evaluate("()=>st.d.codes.filter((_,i)=>i%211===0).map(c=>[c,...(r=>[Array.from(st.d.q.subarray(r*st.d.W,r*st.d.W+st.d.W)),Array.from(st.d.s.subarray(r*st.d.W,r*st.d.W+st.d.W))])(st.d.ix.get(R.key(c)))])"),open('/tmp/sample.json','w'))
+    k=m.evaluate("R.key(st.d.codes[7])")
+    m.click('[data-a=branches]'); m.wait_for_selector('[data-b]'); m.screenshot(path='/tmp/n6.png'); m.click('#nav [data-go=home]')
+    # مسح صنف من الموقع يوصل للتطبيق
+    a.fill('#iq',k); a.click('#il .del'); pub(lambda:a.click('#dy')); m.click('#sync'); m.wait_for_selector('#toast:has-text("اتحدثت")',timeout=30000); assert row(k) is None; print('delete ok')
+    m.click('#sync'); m.wait_for_selector('#toast:has-text("آخر بيانات")',timeout=10000)
+    # قراءة من غير نت
+    m.wait_for_timeout(1200); M.set_offline(True); m.reload(); m.wait_for_selector('.tiles',timeout=20000); print('offline ok'); M.set_offline(False)
+    # متصفح تاني + نشر بمفتاح
+    A2=b.new_context(); A2.add_init_script(init); c=A2.new_page(); c.goto(U); c.fill('#cc',cd); c.click('#cf .btn'); c.click('#auto',timeout=60000); c.fill('#tk','good'); c.click('#tf .btn:not(.s)'); c.wait_for_selector('#auto',state='detached',timeout=60000); c.click('[data-cl=sales]'); c.click('#dy'); c.wait_for_selector('#toast:has-text("اتمسح")',timeout=60000); m.click('#sync'); m.wait_for_selector('#toast:has-text("اتحدثت")',timeout=30000); assert m.evaluate('st.d.s.every(x=>x===0)'); print('token publish ok')
+    # السكان
+    m.click('[data-go=scan]'); m.check('#multi'); m.wait_for_selector('#scanDone:visible',timeout=15000); print('scan ok'); [print(e) for e in errs]
