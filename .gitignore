@@ -1,0 +1,5 @@
+android/out/
+android/gen/
+*.jks
+*.pass
+node_modules/

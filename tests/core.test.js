@@ -1,0 +1,13 @@
+const fs=require('fs'),os=require('os'),assert=require('assert');require('../docs/lib/core.js');globalThis.XLSX=require(process.env.XLSX_LIB||'xlsx-js-style');require('../docs/lib/sheets.js');
+fs.writeFileSync('/tmp/t.xlsx',S.dataTemplate('stock',['الربيع','تبوك']));
+const X=XLSX,mk=a=>new Uint8Array(X.write({SheetNames:['a'],Sheets:{a:X.utils.aoa_to_sheet(a)}},{type:'array',bookType:'xlsx'}));
+let p=S.parse(mk([['تقرير'],['Code','الباركود','اسم الصنف','المورد','فرع الربيع','فرع تبوك','الإجمالي'],[1,6281234567890,'شامبو','x',5,null,5],[2,'0012345','صابون','y','1,200','٧',9],[1,'6281234567890','','x',2,3,5],[3,'6.28E+12','تالف','x',1,1,2],['','الإجمالي','','',7,7,14]]),'a.xlsx','stock');
+console.log(p.table,p.rep); assert.deepEqual([...p.table.m],[7,3,1200,7]); assert.equal(p.rep.broken,1);assert.equal(p.rep.dup,1);
+const st=p.table; p=S.parse(mk([['باركود','اسم الصنف','اسم الفرع','أعلى بيع'],['12345','صابون','ربيع',30],['12345','صابون','الربيع',40],[6281234567890,'شامبو','تبوك',9]]),'a.xlsx','sales');
+console.log(p.table,p.rep);
+const j=R.join(R.zeroNaN(st),R.zeroNaN(p.table)); assert.equal(j.codes.length,2);assert.equal(j.W,2); const r=j.ix.get('12345'); assert.equal(j.s[r*2],40); assert.equal(R.cover(j.q[r*2],j.s[r*2]),900);
+assert.throws(()=>S.parse(new Uint8Array(fs.readFileSync('/tmp/t.xlsx')),'t.xlsx','stock'));
+assert.equal(R.branchKey('الأحساء'),R.branchKey('فرع احساء')); assert.notEqual(R.branchKey('لبن'),R.branchKey('لين'));
+const m=R.merge(st,{branches:['تبوك','حائل'],codes:['12345','999'],names:['','جديد'],m:new Float32Array([50,NaN,1,2])}); assert.deepEqual([...R.zeroNaN(m).m],[7,3,0,1200,50,0,0,1,2]);
+assert.deepEqual([...R.dropBranch(st,'الربيع').m],[3,7]); assert.equal(R.dropRows(st,['12345']).codes.length,1);
+(async()=>{const c=R.newCode(),k=await R.deriveKey(c,R.b64(crypto.getRandomValues(new Uint8Array(16))));const u=await R.unpack(k,await R.pack(k,st));assert.deepEqual([...u.m],[...st.m]);assert.equal(R.cleanCode('https://x/#k='+c),c);console.log('ALL OK')})();

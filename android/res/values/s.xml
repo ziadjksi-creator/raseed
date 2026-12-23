@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><resources><string name="app">رصيد</string><style name="T" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:statusBarColor">#2436a8</item><item name="android:navigationBarColor">#ffffff</item><item name="android:windowBackground">@color/b</item></style><color name="b">#2436a8</color></resources>
