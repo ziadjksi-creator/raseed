@@ -1,5 +1,5 @@
 // سيرفر تجربة: الموقع + تقليد GitHub API
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');const B={},T={},C={};let ref=null;const id=o=>crypto.createHash('sha1').update(typeof o==='string'?o:JSON.stringify(o)).digest('hex');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');const B={},T={},C={};let ref=process.env.EMPTY_BRANCH?'e0':null; if(ref){T.t0=[{path:'README.md',sha:'x'}];C.e0='t0'}const id=o=>crypto.createHash('sha1').update(typeof o==='string'?o:JSON.stringify(o)).digest('hex');
 const MT={html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'};
 http.createServer((q,s)=>{ let b=[];q.on('data',x=>b.push(x));q.on('end',()=>{ const u=new URL(q.url,'http://x'),j=(c,o)=>{s.writeHead(c,{'Content-Type':'application/json'});s.end(JSON.stringify(o))};let p=u.pathname;
  if(p.startsWith('/api/repos/ziadjksi-creator/raseed')){ p=p.slice(34); const auth=q.headers.authorization,d=b.length?JSON.parse(Buffer.concat(b)):null; if(p==='/commits/data'){ if(!ref) return j(404,{}); s.end(ref); return; } if(auth!=='Bearer good') return j(401,{});

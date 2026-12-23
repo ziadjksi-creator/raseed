@@ -1,5 +1,5 @@
 'use strict';
-const V={name:'1.0.0',build:1};
+const V={name:'1.0.1',build:2};
 const $=s=>document.querySelector(s),E=R.esc,F=R.fmt,main=$('#main');
 const st={code:R.ls.get('code'),key:null,salt:null,man:null,meta:null,d:null,branch:R.ls.get('branch')||'',view:'home',stack:[],codes:JSON.parse(R.ls.get('list')||'[]'),miss:[],sort:'file',lo:+(R.ls.get('lo')||15),hi:+(R.ls.get('hi')||90),q:'',busy:false,checked:0,err:''};
 const toast=(t,ms=2600)=>{ const e=$('#toast'); e.textContent=t; e.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>e.hidden=true,ms); };

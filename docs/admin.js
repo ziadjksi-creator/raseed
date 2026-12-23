@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.0.0',$=s=>document.querySelector(s),E=R.esc,F=R.fmt,main=$('#main'),K={stock:{t:'المخزون',i:'boxes',w:'كمية كل صنف في كل فرع'},sales:{t:'أعلى بيع',i:'trending-up',w:'أعلى بيع لكل صنف في كل فرع'}};
+const VER='1.0.1',$=s=>document.querySelector(s),E=R.esc,F=R.fmt,main=$('#main'),K={stock:{t:'المخزون',i:'boxes',w:'كمية كل صنف في كل فرع'},sales:{t:'أعلى بيع',i:'trending-up',w:'أعلى بيع لكل صنف في كل فرع'}};
 const st={token:R.ls.get('token'),code:R.ls.get('code'),key:null,salt:null,head:undefined,meta:{},t:{stock:R.empty(),sales:R.empty()},q:'',exists:false,ready:false};
 const toast=(t,ms=3500)=>{ const e=$('#toast'); e.textContent=t; e.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>e.hidden=true,ms); };
 const busy=t=>{ $('#busy').hidden=!t; if(t) $('#busyT').textContent=t; };
@@ -9,7 +9,7 @@ const getHead=async()=>{ const r=await gh('/git/ref/heads/'+R.branch,{ok:[404,40
 const blob=async(ref,path)=>{ const t=await gh('/git/trees/'+ref),f=t.tree.find(x=>x.path===path); if(!f) throw Error('ملف البيانات ناقص على GitHub.'); return R.unb64((await gh('/git/blobs/'+f.sha)).content.replace(/\s/g,'')); };
 
 /* تحميل الموجود */
-async function open(){ st.ready=false; busy('بفتح البيانات…'); try{ const head=await getHead(); let man=null; if(head) man=JSON.parse(new TextDecoder().decode(await blob(head,'manifest.json'))); st.exists=!!man; if(!man){ st.head=head; st.meta={}; st.t={stock:R.empty(),sales:R.empty()}; if(st.code){ if(!st.salt){ st.salt=R.b64(crypto.getRandomValues(new Uint8Array(16))); st.key=await R.deriveKey(st.code,st.salt); } st.ready=true; } return render(); }
+async function open(){ st.ready=false; busy('بفتح البيانات…'); try{ const head=await getHead(); let man=null; if(head&&(await gh('/git/trees/'+head)).tree.some(x=>x.path==='manifest.json')) man=JSON.parse(new TextDecoder().decode(await blob(head,'manifest.json'))); st.exists=!!man; if(!man){ st.head=head; st.meta={}; st.t={stock:R.empty(),sales:R.empty()}; if(st.code){ if(!st.salt){ st.salt=R.b64(crypto.getRandomValues(new Uint8Array(16))); st.key=await R.deriveKey(st.code,st.salt); } st.ready=true; } return render(); }
     if(!st.code) return render(); const key=await R.deriveKey(st.code,man.salt); let meta; try{ meta=await R.openJSON(key,man.meta); }catch(e){ st.code=null; R.ls.set('code',null); toast('كود الربط مش مطابق للبيانات الموجودة.',6000); return render(); }
     const t={}; for(const k of ['stock','sales']) t[k]=meta[k]?await R.unpack(key,await blob(head,meta[k].file)):R.empty(); Object.assign(st,{key,salt:man.salt,head,meta,t,ready:true}); render();
   }catch(e){ console.error(e); if([401,403,404].includes(e.s)){ st.token=null; R.ls.set('token',null); } render(); toast(e.message,7000); } finally{ busy(); } }
